@@ -303,8 +303,153 @@
       from { transform: scale(0.45); opacity: 1; }
       to { transform: scale(1.7); opacity: 0; }
     }
+    #speedo:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+    .speedo-dial {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle at 50% 54%, #14181c 0 58%, #2a3138 59% 68%, #0c1014 69%);
+      border: 2px solid #f4f1e6;
+      box-shadow: inset 0 0 0 3px #9d1f2c, 0 0 0 2px #171b1f;
+      flex: none;
+    }
+    .speedo-dial::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: repeating-conic-gradient(from -120deg, #f4f1e6 0 2deg, transparent 2deg 24deg);
+      mask: radial-gradient(circle, transparent 0 58%, #000 60% 78%, transparent 80%);
+      -webkit-mask: radial-gradient(circle, transparent 0 58%, #000 60% 78%, transparent 80%);
+    }
+    #speedoNeedle {
+      position: absolute;
+      left: 50%;
+      top: 8px;
+      width: 2px;
+      height: 20px;
+      margin-left: -1px;
+      background: #ff3b30;
+      border-radius: 2px;
+      transform-origin: center 19px;
+      transform: rotate(-120deg);
+      z-index: 1;
+    }
+    .speedo-read {
+      margin: 0;
+      min-width: 4.2em;
+      color: #f4f1e6;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .speedo-read b {
+      display: block;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .speedo-read span {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #f6d98a;
+    }
+    .limit-sign {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 3px solid #e23b3b;
+      background: #fffdf8;
+      color: #171b1f;
+      display: grid;
+      place-items: center;
+      flex: none;
+      box-shadow: 0 0 0 2px #fffdf8;
+    }
+    .limit-sign b {
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    #speedCam {
+      position: absolute;
+      right: 16px;
+      z-index: 6;
+      width: 74px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #speedCam .cam-sign { width: 42px; height: 42px; }
+    #speedCam .cam-sign b { font-size: 16px; }
+    .cam-pole {
+      width: 4px;
+      height: 10px;
+      background: #d9d1c2;
+    }
+    .cam-unit {
+      width: 70px;
+      padding: 4px 4px 5px;
+      border-radius: 8px;
+      background: #101418;
+      border: 2px solid #f4f1e6;
+      color: #f4f1e6;
+      text-align: center;
+    }
+    .cam-lens {
+      display: block;
+      width: 16px;
+      height: 16px;
+      margin: 0 auto 2px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff6c2, #f0b429 42%, #1d4e89 70%);
+      box-shadow: 0 0 0 2px #171b1f;
+      animation: camBlink 0.7s steps(2, end) infinite;
+    }
+    .cam-unit span {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+    }
+    .cam-snap {
+      display: none;
+      margin-top: 3px;
+      padding: 0 6px;
+      border-radius: 8px;
+      background: #fffdf8;
+      color: #171b1f;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    #speedCam.is-flash .cam-snap { display: inline-block; }
+    #speedCam.is-flash .cam-lens { animation: none; background: #fff; box-shadow: 0 0 10px #fff; }
+    #camFlash {
+      position: absolute;
+      inset: 0;
+      z-index: 3;
+      background: #fffef8;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #camFlash.is-on { opacity: 0.86; }
+    @keyframes camBlink {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.8); }
+    }
     @media (prefers-reduced-motion: reduce) {
-      .walk, .roll, .point, .jab-r, .jab-l, .gust, #honkFx, #eventActor.is-look .point { animation: none; }
+      .walk, .roll, .point, .jab-r, .jab-l, .gust, #honkFx, #eventActor.is-look .point, .cam-lens { animation: none; }
     }
     @media (prefers-reduced-motion: reduce) {
       .rule-inner, .rule-reverse, #ruleCard.is-reverse .rule-inner { transform: none; transition: opacity 0.2s linear; }
@@ -1037,6 +1182,9 @@
       #menu button[data-level] { min-height: 40px; height: auto; margin: 0; padding: 8px 12px; font-size: 16px; }
       #menuPrev, #menuNext { height: 36px; font-size: 14px; }
       #menu .lvl-meta { margin: 12px 0 12px; font-size: 12px; }
+      .speedo-dial { width: 46px; height: 46px; }
+      .speedo-read b { font-size: 22px; }
+      #speedoNeedle { top: 6px; height: 16px; transform-origin: center 16px; }
     }
     @container (max-height: 260px) {
       #preNum { font-size: 44px; }
@@ -1181,6 +1329,11 @@
     </div>
 
     <div class="meter-row">
+      <div id="speedo" hidden aria-label="車速">
+        <div class="speedo-dial" aria-hidden="true"><span id="speedoNeedle"></span></div>
+        <p class="speedo-read"><b id="speedoValue">0</b><span>km/h</span></p>
+        <div class="limit-sign" id="limitSign" hidden><b id="limitSignValue">50</b></div>
+      </div>
       <div class="meter" id="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="到終點的進度">
         <span id="meterFill"></span>
       </div>
@@ -1292,6 +1445,16 @@
           </div>
         </div>
         <div id="honkFx" hidden>咹</div>
+        <div id="speedCam" hidden>
+          <div class="limit-sign cam-sign"><b id="camSign">50</b></div>
+          <div class="cam-pole"></div>
+          <div class="cam-unit">
+            <i class="cam-lens"></i>
+            <span>測速鏡頭</span>
+          </div>
+          <b class="cam-snap">快照</b>
+        </div>
+        <div id="camFlash" hidden></div>
       </div>
       <div id="pedal" aria-live="polite">
         <div class="brake-lamp"></div>
@@ -1348,6 +1511,10 @@
           <div class="menu-slot">
             <button type="button" data-level="rain">家吓玩漂移咩</button>
             <p class="lvl-meta"><span class="lvl-best" id="bestRain">尚無紀錄</span><span class="lvl-limit">35 秒</span></p>
+          </div>
+          <div class="menu-slot">
+            <button type="button" data-level="throttle">油門壞咗</button>
+            <p class="lvl-meta"><span class="lvl-best" id="bestThrottle">尚無紀錄</span><span class="lvl-limit">38 秒</span></p>
           </div>
         </div>
       </div>
@@ -1547,6 +1714,25 @@
             { t: 28.4, signal: "red", rule: "reverse" },
             { t: 31.3, signal: "green", rule: "reverse" }
           ]
+        },
+        throttle: {
+          name: "油門壞咗", yellow: 0.9, react: 0.45, limit: 38, move: 19.4,
+          camLead: 1.8,
+          drive: { accel: 16.5, decel: 130, cap: 170, ref: 50 },
+          cameras: [],
+          locks: [],
+          events: [],
+          lights: [
+            { t: 0, signal: "green", rule: "normal", safe: true },
+            { t: 6.4, signal: "red", rule: "normal" },
+            { t: 9.0, signal: "green", rule: "normal" },
+            { t: 14.6, signal: "red", rule: "normal" },
+            { t: 17.2, signal: "green", rule: "normal" },
+            { t: 23.0, signal: "red", rule: "normal" },
+            { t: 25.6, signal: "green", rule: "normal" },
+            { t: 31.6, signal: "red", rule: "normal" },
+            { t: 34.2, signal: "green", rule: "normal" }
+          ]
         }
       };
       var EVENT_COPY = {
@@ -1590,6 +1776,10 @@
           { kind: "brake", signal: "red", rule: "normal", text: "要早啲按住。按住之後仍然會溜。" },
           { kind: "brake", signal: "green", rule: "reverse", text: "反轉：綠燈要停，一樣要早煞。" },
           { kind: "lock", force: false, signal: "red", rule: "reverse", text: "紅邊亮起就保持通行。" }
+        ],
+        throttle: [
+          { kind: "release", signal: "green", rule: "normal", text: "放開。油門壞咗，會越行越快。" },
+          { kind: "brake", signal: "red", rule: "normal", text: "按住先會慢。見到測速鏡頭都要收，快過限速就出局。" }
         ]
       };
       TEACH.challenge = TEACH.final;
@@ -1601,6 +1791,11 @@
       var EVENTS = [];
       var PHASES = [];
       var SLIDE = null;
+      var DRIVE = null;
+      var CAMERAS = [];
+      var camFlashUntil = 0;
+      var speedSnaps = [];
+      var camSeen = {};
       var speed = 0;
       var levelId = "normal";
 
@@ -1700,7 +1895,7 @@
       var lastTs = performance.now();
       var storageOk = true;
       function blankScore() { return { bestTimeMs: null, bestProgress: 0 }; }
-      var SCORE_KEYS = ["normal", "reverse", "flipfest", "lock", "mix", "event", "final", "challenge", "rain"];
+      var SCORE_KEYS = ["normal", "reverse", "flipfest", "lock", "mix", "event", "final", "challenge", "rain", "throttle"];
       var MENU_BEST = {
         normal: "bestNormal",
         reverse: "bestReverse",
@@ -1710,7 +1905,8 @@
         event: "bestEvent",
         final: "bestFinal",
         challenge: "bestChallenge",
-        rain: "bestRain"
+        rain: "bestRain",
+        throttle: "bestThrottle"
       };
       var bests = {};
       SCORE_KEYS.forEach(function (key) { bests[key] = blankScore(); });
@@ -1789,6 +1985,24 @@
             accel: spec.slide.accel * HELL_SPEED,
             decel: spec.slide.decel * HELL_SPEED * 1.4
           };
+        }
+        if (spec.drive) {
+          out.drive = {
+            accel: spec.drive.accel * HELL_SPEED,
+            decel: spec.drive.decel * HELL_SPEED,
+            cap: spec.drive.cap,
+            ref: spec.drive.ref
+          };
+        }
+        if (spec.cameras && spec.cameras.length) {
+          var cameras = [];
+          for (var ci = 0; ci < spec.cameras.length; ci++) {
+            var cam = copyFields(spec.cameras[ci]);
+            cam.t = round3(cam.t / HELL_SPEED);
+            cam.lead = round3(cam.lead / HELL_SPEED);
+            cameras.push(cam);
+          }
+          out.cameras = cameras;
         }
         return out;
       }
@@ -2472,6 +2686,10 @@
       var challengeSeed = 0;
       var challengeRun = 0;
       var forcedChallenge = null;
+      var throttleSpec = null;
+      var throttleSeed = 0;
+      var throttleRun = 0;
+      var forcedThrottle = null;
       var urlSeed = null;
       try {
         var seedParam = new URLSearchParams(location.search).get("seed");
@@ -2504,11 +2722,68 @@
         if (urlSeed != null) return (urlSeed + challengeRun++) >>> 0;
         return (Math.floor(Math.random() * 0x7fffffff)) >>> 0;
       }
+      function nextThrottleSeed() {
+        if (forcedThrottle != null) {
+          var picked = forcedThrottle >>> 0;
+          forcedThrottle = null;
+          return picked;
+        }
+        if (urlSeed != null) return (urlSeed + throttleRun++) >>> 0;
+        return (Math.floor(Math.random() * 0x7fffffff)) >>> 0;
+      }
+      function generateThrottle(seed) {
+        var src = LEVELS.throttle;
+        var rand = mulberry32(seed >>> 0);
+        var yellow = src.yellow;
+        var limit = src.limit || 38;
+        var lead = src.camLead || 1.8;
+        var lights = src.lights;
+        var wins = [];
+        for (var i = 0; i < lights.length; i++) {
+          if (lights[i].signal !== "green") continue;
+          var end = i + 1 === lights.length ? limit : round3(lights[i + 1].t - yellow);
+          wins.push({ a: lights[i].t, b: end });
+        }
+        var slots = [];
+        for (var w = 0; w < wins.length; w++) {
+          var lo = Math.max(wins[w].a + lead, 3 + lead);
+          var hi = Math.min(wins[w].b - 0.2, limit - 2);
+          if (hi > lo + 0.08) slots.push({ lo: round3(lo), hi: round3(hi) });
+        }
+        var n = Math.min(2 + Math.floor(rand() * 3), slots.length);
+        var idxs = [];
+        for (var s = 0; s < slots.length; s++) idxs.push(s);
+        for (var si = idxs.length - 1; si > 0; si--) {
+          var swap = Math.floor(rand() * (si + 1));
+          var tmp = idxs[si];
+          idxs[si] = idxs[swap];
+          idxs[swap] = tmp;
+        }
+        var chosen = idxs.slice(0, n).sort(function (a, b) { return a - b; });
+        var limits = [];
+        for (var k = 0; k < n; k++) limits.push(rand() < 0.5 ? 50 : 80);
+        if (limits.indexOf(50) < 0) limits[0] = 50;
+        if (limits.indexOf(80) < 0) limits[limits.length - 1] = 80;
+        var cams = [];
+        for (var c = 0; c < chosen.length; c++) {
+          var slot = slots[chosen[c]];
+          cams.push({
+            t: round3(slot.lo + (slot.hi - slot.lo) * (0.7 + 0.3 * rand())),
+            lead: lead,
+            limit: limits[c]
+          });
+        }
+        return { cameras: cams, seed: seed >>> 0 };
+      }
       function applyLevel(id) {
         var spec = LEVELS[id];
         if (id === "mix" && mixSpec) spec = mixSpec;
         if (id === "final" && finalSpec) spec = finalSpec;
         if (id === "challenge" && challengeSpec) spec = challengeSpec;
+        if (id === "throttle" && throttleSpec) {
+          spec = copyFields(LEVELS.throttle);
+          spec.cameras = throttleSpec.cameras;
+        }
         spec = presentSpec(spec);
         levelId = id;
         YELLOW = spec.yellow;
@@ -2518,6 +2793,11 @@
         LOCKS = spec.locks || [];
         EVENTS = spec.events || [];
         SLIDE = spec.slide || null;
+        DRIVE = spec.drive || null;
+        CAMERAS = spec.cameras || [];
+        camFlashUntil = 0;
+        speedSnaps = [];
+        camSeen = {};
         speed = 0;
         TIME_LIMIT = spec.limit || 30;
         PHASES = [];
@@ -2807,6 +3087,40 @@
           link: "第374G章第43條"
         }
       };
+      var SPEED_QUOTE = "第41(1)條：「凡於道路上駕駛車輛，速度超過——(a)每小時50公里或第40條所指該道路現行的其他速度限制；(b)第40(5)條訂定的每小時70公里；或(c)第40(5A)條訂定的每小時80公里，即屬犯罪，可處第2級罰款。」";
+      var SPEED_DQ = "第41(3)條：「如——(a)法庭或裁判官裁定任何人犯了第(1)款所訂的罪行；及(b)經證明或獲該人承認，該人在該罪行發生時駕駛車輛的速度，比該款所述並在當時生效的速度限制超出逾每小時45公里，則法庭或裁判官除非基於特別理由，命令取消該人的駕駛資格一段較短期間，或命令不取消該人的駕駛資格，否則須命令按照第(4)款取消該人的駕駛資格。」第41(4)條：「該人的駕駛資格——(a)(在不抵觸(b)段的條文下)須取消至少6個月；或(b)(如法庭或裁判官已根據第72A(1A)條命令該人修習和完成駕駛改進課程)須取消至少6個月，或直至該人已自費修習和完成該課程為止，兩者以較後者為準。」";
+      function addSpeedLaw(key, item, desc, amount, severe) {
+        LAW[key] = {
+          head: "第374章《道路交通條例》第41(1)條",
+          label: "",
+          reason: "超過速度限制",
+          fine: "定額罰款$" + amount,
+          quote: SPEED_QUOTE,
+          penalty: "《定額罰款(刑事訴訟)條例》(第240章)附表第" + item + "項：條次第41條，描述「" + desc + "」，定額罰款$" + amount + "。該項由2025年第187號法律公告修訂；現行附表自2026年1月1日起生效。不繳付該定額罰款而定罪，第41(1)條訂明可處第2級罰款。" + (severe ? SPEED_DQ : "") + FINE_LEVELS,
+          href: "https://www.elegislation.gov.hk/hk/cap374!zh-Hant-HK/s41",
+          link: "第374章第41條",
+          extra: [
+            {
+              head: "第240章《定額罰款(刑事訴訟)條例》附表",
+              quote: "第" + item + "項：條次第41條，描述「" + desc + "」，定額罰款$" + amount + "。(由2025年第187號法律公告修訂)",
+              penalty: "附表第1、2、2A及2B項列明超速的定額罰款。電子版香港法例所載現行附表自2026年1月1日起生效。",
+              href: "https://www.elegislation.gov.hk/hk/cap240!zh-Hant-HK/sch0",
+              link: "第240章附表"
+            },
+            {
+              head: "2025年第187號法律公告",
+              quote: "第240章附表第" + item + "項的來源註：「(由2025年第187號法律公告修訂)」。",
+              penalty: "該法律公告修訂附表內超速各項的定額罰款，並已收入2026年1月1日生效的附表。",
+              href: "https://www.elegislation.gov.hk/hk/2025/ln187!zh-Hant-HK",
+              link: "2025年第187號法律公告"
+            }
+          ]
+        };
+      }
+      addSpeedLaw("speed-15", "1", "以比速度限制高出每小時15公里或以下的速度駕駛", "480", false);
+      addSpeedLaw("speed-30", "2", "以比速度限制高出逾每小時15公里的速度駕駛，但第2A或2B項適用的情況除外", "675", false);
+      addSpeedLaw("speed-45", "2A", "以比速度限制高出逾每小時30公里的速度駕駛，但第2B項適用的情況除外", "900", false);
+      addSpeedLaw("speed-over", "2B", "以比速度限制高出逾每小時45公里的速度駕駛", "1,500", true);
 
       function audioCue(name) {
         try {
@@ -2860,6 +3174,14 @@
       var hornRand = null;
       var hornBtn = document.getElementById("hornBtn");
       var honkFx = document.getElementById("honkFx");
+      var speedo = document.getElementById("speedo");
+      var speedoValue = document.getElementById("speedoValue");
+      var speedoNeedle = document.getElementById("speedoNeedle");
+      var limitSign = document.getElementById("limitSign");
+      var limitSignValue = document.getElementById("limitSignValue");
+      var speedCam = document.getElementById("speedCam");
+      var camSign = document.getElementById("camSign");
+      var camFlash = document.getElementById("camFlash");
 
       function resetHorn() {
         hornTimes = [];
@@ -3028,6 +3350,36 @@
         audioCue("fail");
       }
 
+      function speedBand(over) {
+        if (over <= 15) return "speed-15";
+        if (over <= 30) return "speed-30";
+        if (over <= 45) return "speed-45";
+        return "speed-over";
+      }
+
+      function playShutter() {
+        try {
+          if (window.RTAudio && typeof window.RTAudio.play === "function") window.RTAudio.play("shutter");
+        } catch (err) {}
+      }
+
+      function failSpeed(cam, kmh) {
+        mode = "lost";
+        lawOpen = false;
+        var over = kmh - cam.limit;
+        result = {
+          kind: "speed",
+          law: speedBand(over),
+          kicker: "出局",
+          title: "",
+          detail: "測速鏡頭咔一聲，你行緊每小時" + kmh + "公里，限速" + cam.limit + "。油門壞咗都唔係借口，快過限速一樣開罰單。",
+          meta: "進度 " + Math.floor(progress) + "%"
+        };
+        releaseInputs();
+        rememberProgress();
+        audioCue("fail");
+      }
+
       function failTime() {
         mode = "lost";
         lawOpen = false;
@@ -3109,12 +3461,39 @@
           }
         }
         var evNow = eventAt(elapsed);
-        if (!SLIDE) speed = (!braking && !wasResume) ? 1 : 0;
+        if (DRIVE) {
+          if (wasResume) speed = 0;
+          else if (braking) {
+            speed = Math.max(0, speed - DRIVE.decel * dt);
+            if (speed < 0.45) speed = 0;
+          } else speed = Math.min(DRIVE.cap, speed + DRIVE.accel * dt);
+        } else if (!SLIDE) speed = (!braking && !wasResume) ? 1 : 0;
         else if (wasResume) speed = 0;
         else if (braking) {
           speed = Math.max(0, speed - SLIDE.decel * dt);
           if (speed < 0.02) speed = 0;
         } else speed = Math.min(1, speed + SLIDE.accel * dt);
+        if (DRIVE) {
+          for (var ci = 0; ci < CAMERAS.length; ci++) {
+            if (camSeen[ci]) continue;
+            var cam = CAMERAS[ci];
+            if (elapsed - dt < cam.t && elapsed >= cam.t) {
+              camSeen[ci] = true;
+              camFlashUntil = elapsed + 0.34;
+              var kmhNow = Math.round(speed);
+              speedSnaps.push({ t: round3(cam.t), limit: cam.limit, kmh: kmhNow, pass: kmhNow <= cam.limit });
+              playShutter();
+              if (camFlash) {
+                camFlash.hidden = false;
+                camFlash.classList.add("is-on");
+              }
+              if (kmhNow > cam.limit) {
+                failSpeed(cam, kmhNow);
+                return;
+              }
+            }
+          }
+        }
         var moving = speed > 0;
         if (evNow && evNow.phase === "stop" && !wasResume && moving) {
           failEvent(evNow.event);
@@ -3127,8 +3506,9 @@
           return;
         }
         if (moving) {
-          progress += MOVE_RATE * speed * dt;
-          dashOffset = (dashOffset + 80 * speed * hellPace() * dt) % 22;
+          var pace = DRIVE ? speed / DRIVE.ref : speed;
+          progress += MOVE_RATE * pace * dt;
+          dashOffset = (dashOffset + 80 * pace * hellPace() * dt) % 22;
           if (progress >= 100) {
             progress = 100;
             win();
@@ -3145,6 +3525,25 @@
       function teachTick(dt) {
         var step = teachStep();
         if (!step || teach.ready) return;
+        if (DRIVE && (step.kind === "release" || step.kind === "brake")) {
+          if (braking) {
+            speed = Math.max(0, speed - DRIVE.decel * dt);
+            if (speed < 0.45) speed = 0;
+          } else speed = Math.min(DRIVE.cap, speed + DRIVE.accel * dt);
+          if (speed > 0) {
+            progress = Math.min(82, progress + MOVE_RATE * (speed / DRIVE.ref) * dt);
+            dashOffset = (dashOffset + 80 * (speed / DRIVE.ref) * dt) % 22;
+          }
+          if (step.kind === "release") {
+            if (!braking && speed >= 40) teach.acc += dt;
+            else teach.acc = 0;
+            if (teach.acc > 0.3) finishTeachStep();
+          } else if (braking && speed <= 16) {
+            teach.acc += dt;
+            if (teach.acc > 0.25) finishTeachStep();
+          } else if (!braking) teach.acc = 0;
+          return;
+        }
         if (!braking) {
           var rate = step.kind === "release" ? 120 : step.kind === "lock" ? 15 : 90;
           var cap = step.kind === "lock" ? 58 : 88;
@@ -3262,9 +3661,22 @@
       }
 
       function movingNow() {
+        if (DRIVE) {
+          if (mode === "teaching") return speed > 0.45;
+          return (mode === "playing" || (mode === "paused" && pausedFrom === "playing")) && resumeGraceLeft <= 0 && speed > 0.45;
+        }
         if (mode === "teaching") return !braking;
         if (SLIDE) return mode === "playing" && !braking && resumeGraceLeft <= 0 && speed > 0.045;
         return mode === "playing" && !braking && resumeGraceLeft <= 0;
+      }
+
+      function placeSpeedCam() {
+        var laneH = lane.clientHeight || 0;
+        var travel = Math.max(0, laneH - 34 - 36);
+        var carBottom = 8 + (Math.max(0, Math.min(100, progress)) / 100) * travel;
+        var nose = carBottom + 48;
+        var maxBottom = Math.max(36, laneH - 108);
+        speedCam.style.bottom = Math.max(24, Math.min(nose, maxBottom)) + "px";
       }
 
       function render() {
@@ -3288,6 +3700,7 @@
         var remain = Math.max(0, roundLimit() - elapsed);
 
         app.dataset.mode = mode;
+        app.dataset.level = levelId;
         app.dataset.hell = hellMode ? "1" : "0";
         paintHellToggle();
         app.dataset.signal = phase.signal;
@@ -3373,6 +3786,39 @@
           hornBtn.classList.toggle("is-hot", honks >= 3);
         }
 
+        var showSpeed = !!(DRIVE && mode !== "menu");
+        if (speedo) speedo.hidden = !showSpeed;
+        if (showSpeed) {
+          var kmh = Math.round(Math.max(0, speed));
+          setText(speedoValue, String(kmh));
+          speedo.setAttribute("aria-label", "車速 " + kmh + " 公里每小時");
+          var sweep = -120 + Math.max(0, Math.min(1, speed / DRIVE.cap)) * 240;
+          if (speedoNeedle) speedoNeedle.style.transform = "rotate(" + sweep.toFixed(1) + "deg)";
+        }
+        var camNow = null;
+        if (DRIVE && (mode === "playing" || (mode === "paused" && pausedFrom === "playing"))) {
+          for (var cami = 0; cami < CAMERAS.length; cami++) {
+            var cam = CAMERAS[cami];
+            if (elapsed >= cam.t - cam.lead && elapsed < cam.t + 0.42) camNow = cam;
+          }
+        }
+        if (speedCam) {
+          speedCam.hidden = !camNow;
+          speedCam.classList.toggle("is-flash", !!(camNow && elapsed >= camNow.t));
+          if (camNow) {
+            setText(camSign, String(camNow.limit));
+            placeSpeedCam();
+          }
+        }
+        if (limitSign) {
+          limitSign.hidden = !camNow;
+          if (camNow) setText(limitSignValue, String(camNow.limit));
+        }
+        if (camFlash && (mode !== "playing" && !(mode === "paused" && pausedFrom === "playing") || elapsed > camFlashUntil)) {
+          camFlash.hidden = true;
+          camFlash.classList.remove("is-on");
+        }
+
         var rainy = levelId === "rain" && mode !== "menu";
         var sliding = slidingNow();
         lane.classList.toggle("is-wet", rainy);
@@ -3383,7 +3829,12 @@
         car.classList.toggle("is-sliding", sliding);
         car.classList.toggle("is-braking", braking);
         pedal.classList.toggle("is-held", braking);
-        setText(pedalSub, sliding ? "打滑中" : braking ? "煞車中" : moving ? "前進中" : "放開前進");
+        var pedalLabel = sliding ? "打滑中" : braking ? "煞車中" : moving ? "前進中" : "放開前進";
+        if (DRIVE && !sliding) {
+          if (braking) pedalLabel = speed > 0.5 ? "收慢中" : "煞車中";
+          else pedalLabel = speed > 1 ? "越嚟越快" : "放開加速";
+        }
+        setText(pedalSub, pedalLabel);
         pauseBtn.hidden = mode !== "playing" && mode !== "teaching";
 
         var cardModel = null;
@@ -3579,6 +4030,9 @@
         } else if (levelId === "challenge") {
           challengeSpec = generateChallenge(nextChallengeSeed());
           challengeSeed = challengeSpec.seed;
+        } else if (levelId === "throttle") {
+          throttleSpec = generateThrottle(nextThrottleSeed());
+          throttleSeed = throttleSpec.seed;
         }
         applyLevel(levelId);
         mode = "playing";
@@ -3880,6 +4334,11 @@
             levelId = "challenge";
             freshChallenge();
           },
+          playThrottle: function (seed) {
+            forcedThrottle = seed >>> 0;
+            levelId = "throttle";
+            freshChallenge();
+          },
           startLevel: function (id) {
             levelId = id;
             freshChallenge();
@@ -3891,6 +4350,9 @@
             }
             if (id === "mix") {
               forcedMix = (profile && profile.seed != null ? profile.seed : 1) >>> 0;
+            }
+            if (id === "throttle") {
+              forcedThrottle = (profile && profile.seed != null ? profile.seed : 1) >>> 0;
             }
             freshChallenge();
             var delays = (profile && profile.hesitant)
@@ -3921,8 +4383,15 @@
               else if (info.phase.signal === "yellow") {
                 var nr = info.next ? requiredOf(info.next) : "go";
                 want = nr === "stop" ? age >= delays.yellowStop : (age < delays.yellowGo ? braking : false);
-              } else if (requiredOf(info.phase) === "stop") want = age >= delays.lamp ? true : braking;
+              }               else if (requiredOf(info.phase) === "stop") want = age >= delays.lamp ? true : braking;
               else want = braking && age < delays.release ? true : false;
+              if (DRIVE) {
+                for (var ci = 0; ci < CAMERAS.length; ci++) {
+                  var cam = CAMERAS[ci];
+                  var preview = cam.t - cam.lead;
+                  if (elapsed + 1e-9 >= preview + delays.lamp && elapsed <= cam.t + 1e-9 && speed > cam.limit - 1.2) want = true;
+                }
+              }
               debugBrake = want;
               syncBraking();
               stepOnce(0.02);
@@ -3934,12 +4403,15 @@
               mode: mode,
               elapsed: Math.round(elapsed * 100) / 100,
               level: levelId,
-              seed: levelId === "challenge" ? challengeSeed : levelId === "mix" ? mixSeed : finalSeed,
+              seed: levelId === "challenge" ? challengeSeed : levelId === "mix" ? mixSeed : levelId === "throttle" ? throttleSeed : finalSeed,
               limit: roundLimit(),
               result: result ? result.kind : "",
               detail: result ? result.detail : "",
               law: result && result.law ? result.law : "",
-              reason: result && result.law && LAW[result.law] ? LAW[result.law].reason : ""
+              reason: result && result.law && LAW[result.law] ? LAW[result.law].reason : "",
+              fine: result && result.law && LAW[result.law] ? LAW[result.law].fine : "",
+              snaps: speedSnaps.slice(),
+              kmh: DRIVE ? Math.round(speed) : null
             };
           },
           setHell: function (on) { setHellMode(!!on); },
@@ -3970,7 +4442,9 @@
               after: Math.max(REACT, simScale(0.45)),
               yellows: yellows,
               events: EVENTS.map(function (ev) { return { t: ev.t, react: ev.react, dur: eventDur(ev), id: ev.id, hurried: hurryMap[ev.id + "@" + ev.t] != null }; }),
-              locks: LOCKS.map(function (lk) { return { warn: lk.warn, start: lk.start, end: lk.end }; })
+              locks: LOCKS.map(function (lk) { return { warn: lk.warn, start: lk.start, end: lk.end }; }),
+              drive: DRIVE ? { accel: DRIVE.accel, decel: DRIVE.decel, cap: DRIVE.cap, ref: DRIVE.ref } : null,
+              cameras: CAMERAS.map(function (cam) { return { t: cam.t, lead: cam.lead, limit: cam.limit, preview: round3(cam.t - cam.lead) }; })
             };
           },
           reactPlay: function (id, react, seed) {
@@ -3979,6 +4453,7 @@
             if (id === "challenge") forcedChallenge = picked;
             if (id === "mix") forcedMix = picked;
             if (id === "final") forcedSeed = picked;
+            if (id === "throttle") forcedThrottle = picked;
             freshChallenge();
             var dt = 0.01;
             var reactAt = react == null ? 0.25 : react;
@@ -3999,6 +4474,13 @@
                 want = nr === "stop" ? (nextT - info.phase.t) >= reactAt : (braking && (nextT - info.phase.t) < reactAt);
               } else if (requiredOf(info.phase) === "stop") want = (nextT - info.phase.t) >= reactAt ? true : braking;
               else want = braking && (nextT - info.phase.t) < reactAt;
+              if (DRIVE) {
+                for (var ci = 0; ci < CAMERAS.length; ci++) {
+                  var cam = CAMERAS[ci];
+                  var preview = cam.t - cam.lead;
+                  if (nextT + 1e-9 >= preview + reactAt && nextT <= cam.t + 1e-9 && speed > cam.limit - 1.2) want = true;
+                }
+              }
               debugBrake = want;
               syncBraking();
               stepOnce(dt);
@@ -4011,7 +4493,8 @@
               elapsed: Math.round(elapsed * 1000) / 1000,
               progress: Math.round(progress * 10) / 10,
               level: levelId,
-              seed: id === "challenge" ? challengeSeed : id === "mix" ? mixSeed : id === "final" ? finalSeed : null,
+              seed: id === "challenge" ? challengeSeed : id === "mix" ? mixSeed : id === "final" ? finalSeed : id === "throttle" ? throttleSeed : null,
+              snaps: speedSnaps.slice(),
               limit: roundLimit(),
               result: result ? result.kind : "",
               detail: result ? result.detail : ""
@@ -4031,6 +4514,17 @@
               safe: !!phase.safe,
               braking: braking,
               speed: Math.round(speed * 1000) / 1000,
+              kmh: DRIVE ? Math.round(speed) : null,
+              cameraLimit: (function () {
+                for (var i = 0; i < CAMERAS.length; i++) {
+                  var cam = CAMERAS[i];
+                  if (elapsed >= cam.t - cam.lead && elapsed < cam.t + 0.42) return cam.limit;
+                }
+                return 0;
+              })(),
+              cameraShown: !!(speedCam && !speedCam.hidden),
+              cameraFlash: !!(speedCam && speedCam.classList.contains("is-flash")),
+              snaps: speedSnaps.slice(),
               sliding: car.classList.contains("is-sliding"),
               wet: lane.classList.contains("is-wet"),
               moving: movingNow(),
@@ -4046,7 +4540,7 @@
               pausedReason: pausedReason,
               result: result,
               level: levelId,
-              seed: levelId === "challenge" ? challengeSeed : levelId === "mix" ? mixSeed : finalSeed,
+              seed: levelId === "challenge" ? challengeSeed : levelId === "mix" ? mixSeed : levelId === "throttle" ? throttleSeed : finalSeed,
               limit: roundLimit(),
               teachStep: teach.step,
               teachReady: teach.ready,

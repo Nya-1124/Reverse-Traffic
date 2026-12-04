@@ -692,6 +692,15 @@
     trackBed(w, wg);
   }
 
+  function shutter() {
+    if (!canPlay()) return;
+    var t = ctx.currentTime;
+    noiseBurst(t, 0.016, 2600, "bandpass", 1.6, 0.22, sfxGain, false);
+    noiseBurst(t + 0.028, 0.045, 1100, "highpass", 0.7, 0.07, sfxGain, false);
+    tone(t, 2140, 0.018, "square", 0.045, sfxGain, false);
+    tone(t + 0.026, 620, 0.05, "triangle", 0.05, sfxGain, false);
+  }
+
   function horn() {
     if (!canPlay()) return;
     var t = ctx.currentTime;
@@ -1077,6 +1086,7 @@
     else if (name === "win") jingle();
     else if (name === "fail" || name === "siren") siren();
     else if (name === "horn") horn();
+    else if (name === "shutter") shutter();
   }
 
   function status() {
