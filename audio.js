@@ -39,8 +39,15 @@
   var engineGain = null;
   var engineOsc = null;
   var engineFilter = null;
+  var engineRoad = null;
+  var engineOscGain = null;
+  var engineRoadGain = null;
   var buzz = null;
   var beds = [];
+  var loopGen = 0;
+  var loopStamp = 0;
+  var wasRunning = false;
+  var sourcesStale = false;
 
   var enabled = true;
   var unlocked = false;
@@ -130,6 +137,13 @@
   }
 
   function ensureCtx() {
+    if (ctx && ctx.state === "closed") {
+      ctx = null;
+      warmed = false;
+      wasRunning = false;
+      sourcesStale = false;
+      buzz = null;
+    }
     if (ctx) return ctx;
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
@@ -186,28 +200,11 @@
     engineGain.gain.value = 0.0001;
     engineGain.connect(sfxGain);
 
-    engineOsc = ctx.createOscillator();
-    engineOsc.type = "triangle";
-    engineOsc.frequency.value = 88;
-    var oscGain = ctx.createGain();
-    oscGain.gain.value = 0.45;
-    engineOsc.connect(oscGain);
-    oscGain.connect(engineGain);
-
     engineFilter = ctx.createBiquadFilter();
     engineFilter.type = "bandpass";
     engineFilter.frequency.value = 420;
     engineFilter.Q.value = 0.85;
-    var road = ctx.createBufferSource();
-    road.buffer = noiseBuf;
-    road.loop = true;
-    var roadGain = ctx.createGain();
-    roadGain.gain.value = 0.62;
-    road.connect(engineFilter);
-    engineFilter.connect(roadGain);
-    roadGain.connect(engineGain);
-    engineOsc.start();
-    road.start();
+    restartEngineSources();
 
     analyser = ctx.createAnalyser();
     analyser.fftSize = 1024;
@@ -216,6 +213,49 @@
     master.connect(comp);
     comp.connect(ctx.destination);
     comp.connect(analyser);
+    ctx.onstatechange = onContextState;
+  }
+
+  function restartEngineSources() {
+    if (!ctx || !engineGain || !engineFilter || !noiseBuf) return;
+    try { if (engineOsc) { engineOsc.disconnect(); engineOsc.stop(); } } catch (err) {}
+    try { if (engineRoad) { engineRoad.disconnect(); engineRoad.stop(); } } catch (err) {}
+    try { if (engineOscGain) engineOscGain.disconnect(); } catch (err) {}
+    try { if (engineRoadGain) engineRoadGain.disconnect(); } catch (err) {}
+    engineOsc = ctx.createOscillator();
+    engineOsc.type = "triangle";
+    engineOsc.frequency.value = 88;
+    engineOscGain = ctx.createGain();
+    engineOscGain.gain.value = 0.45;
+    engineOsc.connect(engineOscGain);
+    engineOscGain.connect(engineGain);
+    engineRoad = ctx.createBufferSource();
+    engineRoad.buffer = noiseBuf;
+    engineRoad.loop = true;
+    engineRoadGain = ctx.createGain();
+    engineRoadGain.gain.value = 0.62;
+    engineRoad.connect(engineFilter);
+    engineFilter.connect(engineRoadGain);
+    engineRoadGain.connect(engineGain);
+    engineOsc.start();
+    engineRoad.start();
+  }
+
+  function restartBuzz() {
+    if (!buzz || !ctx) return;
+    var g = buzz.g;
+    try { buzz.a.disconnect(); buzz.a.stop(); } catch (err) {}
+    try { buzz.b.disconnect(); buzz.b.stop(); } catch (err) {}
+    var a = ctx.createOscillator();
+    var b = ctx.createOscillator();
+    a.type = "square";
+    b.type = "square";
+    a.frequency.value = 46;
+    b.frequency.value = 53;
+    a.connect(g);
+    b.connect(g);
+    try { a.start(); b.start(); } catch (err) {}
+    buzz = { a: a, b: b, g: g };
   }
 
   function warm(c) {
@@ -233,12 +273,61 @@
   function unlock() {
     var c = ensureCtx();
     if (!c) return;
-    if (c.state === "suspended") {
-      var pending = c.resume();
-      if (pending && pending.catch) pending.catch(function () {});
-    }
     warm(c);
     unlocked = true;
+    askResume();
+  }
+
+  function contextStalled(c) {
+    return !!c && (c.state === "suspended" || c.state === "interrupted" || c.state === "closed");
+  }
+
+  function onContextState() {
+    if (!ctx) return;
+    if (ctx.state === "running") {
+      wasRunning = true;
+      if (unlocked) revivePlayback();
+      return;
+    }
+    if (wasRunning && contextStalled(ctx)) {
+      sourcesStale = true;
+      wasRunning = false;
+    }
+  }
+
+  function revivePlayback() {
+    if (!ctx || ctx.state !== "running" || !unlocked) return;
+    ensureLoop();
+    if (!enabled) return;
+    if (sourcesStale) {
+      sourcesStale = false;
+      restartEngineSources();
+      restartBuzz();
+      nextNoteTime = ctx.currentTime + 0.04;
+      filterTarget = 0;
+    }
+    updateMusicScene(readState());
+    pump();
+  }
+
+  function askResume() {
+    if (!unlocked) return;
+    var c = ensureCtx();
+    if (!c) return;
+    if (c.state === "running") {
+      revivePlayback();
+      return;
+    }
+    if (!contextStalled(c) || c.state === "closed") return;
+    if (wasRunning) sourcesStale = true;
+    var pending = null;
+    try { pending = c.resume(); } catch (err) { return; }
+    if (pending && pending.then) pending.then(function () { revivePlayback(); }, function () {});
+    else revivePlayback();
+  }
+
+  function onPageReturn() {
+    askResume();
   }
 
   function trackBed(node, gain) {
@@ -975,10 +1064,7 @@
   function playNamed(name) {
     if (!ensureCtx()) return;
     unlocked = true;
-    if (ctx.state === "suspended") {
-      var pending = ctx.resume();
-      if (pending && pending.catch) pending.catch(function () {});
-    }
+    askResume();
     if (!enabled) return;
     if (name === "click") playClick();
     else if (name === "squeal") squeal();
@@ -1009,9 +1095,18 @@
     };
   }
 
-  function loop() {
+  function loop(gen) {
+    if (gen !== loopGen) return;
+    loopStamp = Date.now();
     try { sync(); } catch (err) { noteFault(err); }
-    requestAnimationFrame(loop);
+    requestAnimationFrame(function () { loop(gen); });
+  }
+
+  function ensureLoop() {
+    if (Date.now() - loopStamp < 400) return;
+    loopGen += 1;
+    var gen = loopGen;
+    requestAnimationFrame(function () { loop(gen); });
   }
 
   function init() {
@@ -1022,7 +1117,13 @@
     document.addEventListener("touchstart", onPointer, { capture: true, passive: true });
     document.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick, true);
-    requestAnimationFrame(loop);
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden) onPageReturn();
+    });
+    window.addEventListener("pageshow", onPageReturn);
+    window.addEventListener("focus", onPageReturn);
+    document.addEventListener("resume", onPageReturn);
+    ensureLoop();
   }
 
   window.RTAudio = {
