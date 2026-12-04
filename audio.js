@@ -3,6 +3,8 @@
  * Web Audio synthesis only: original patterns, no samples, no external audio.
  * The wind sting is noise, not the melody of 季候風.
  * Mute is stored under localStorage key "reverse-traffic-sound" ("on" / "off").
+ * Category volumes are 0–100 in reverse-traffic-vol-master, -music, -sfx, -horn, -ui.
+ * Missing keys mean 100, which is the original modest mix. Mute still silences everything.
  */
 (function () {
   "use strict";
@@ -34,6 +36,11 @@
   var musicGain = null;
   var musicFilter = null;
   var sfxGain = null;
+  var hornGain = null;
+  var uiGain = null;
+  var vols = { master: 100, music: 100, sfx: 100, horn: 100, ui: 100 };
+  var lastPreviewAt = 0;
+  var VOL_NAMES = ["master", "music", "sfx", "horn", "ui"];
   var analyser = null;
   var noiseBuf = null;
   var engineGain = null;
@@ -96,6 +103,73 @@
       if (v === "off" || v === "0" || v === "false") return false;
     } catch (err) {}
     return true;
+  }
+
+  function volKey(name) {
+    return "reverse-traffic-vol-" + name;
+  }
+
+  function clampVol(n) {
+    n = Math.round(Number(n));
+    if (!isFinite(n)) return 100;
+    if (n < 0) return 0;
+    if (n > 100) return 100;
+    return n;
+  }
+
+  function loadVols() {
+    var i;
+    for (i = 0; i < VOL_NAMES.length; i++) {
+      var name = VOL_NAMES[i];
+      var raw = null;
+      try { raw = localStorage.getItem(volKey(name)); } catch (err) {}
+      vols[name] = raw == null || raw === "" ? 100 : clampVol(raw);
+    }
+  }
+
+  function saveVol(name) {
+    try { localStorage.setItem(volKey(name), String(vols[name])); } catch (err) {}
+  }
+
+  function unit(name) {
+    return vols[name] / 100;
+  }
+
+  function masterLevel() {
+    if (!enabled) return 0.0001;
+    return Math.max(0.0001, MASTER * unit("master"));
+  }
+
+  function musicBus() {
+    return Math.max(0.0001, MUSIC_BUS * unit("music"));
+  }
+
+  function sfxBus() {
+    return Math.max(0.0001, SFX_BUS * unit("sfx"));
+  }
+
+  function hornBus() {
+    return Math.max(0.0001, SFX_BUS * unit("horn"));
+  }
+
+  function uiBus() {
+    return Math.max(0.0001, SFX_BUS * unit("ui"));
+  }
+
+  function applyBuses() {
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    if (master) {
+      try { master.gain.cancelScheduledValues(t); } catch (err) {}
+      master.gain.setValueAtTime(masterLevel(), t);
+    }
+    if (sfxGain) sfxGain.gain.setValueAtTime(sfxBus(), t);
+    if (hornGain) hornGain.gain.setValueAtTime(hornBus(), t);
+    if (uiGain) uiGain.gain.setValueAtTime(uiBus(), t);
+    if (musicGain && musicScene !== "hold" && musicScene !== "") {
+      var level = musicScene === "drive" ? musicBus() * 1.08 : musicBus();
+      musicGain.gain.setTargetAtTime(Math.max(0.0001, level), t, 0.03);
+    }
   }
 
   function saveEnabled() {
@@ -186,7 +260,7 @@
   function buildGraph() {
     noiseBuf = makeNoise(1);
     master = ctx.createGain();
-    master.gain.value = enabled ? MASTER : 0.0001;
+    master.gain.value = masterLevel();
 
     var comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -18;
@@ -210,8 +284,16 @@
     musicFilter.connect(master);
 
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = SFX_BUS;
+    sfxGain.gain.value = sfxBus();
     sfxGain.connect(master);
+
+    hornGain = ctx.createGain();
+    hornGain.gain.value = hornBus();
+    hornGain.connect(master);
+
+    uiGain = ctx.createGain();
+    uiGain.gain.value = uiBus();
+    uiGain.connect(master);
 
     engineGain = ctx.createGain();
     engineGain.gain.value = 0.0001;
@@ -331,6 +413,8 @@
     engineRoad = null;
     engineOscGain = null;
     engineRoadGain = null;
+    hornGain = null;
+    uiGain = null;
     beds = [];
     sourcesStale = false;
     nextNoteTime = 0;
@@ -640,20 +724,20 @@
   function playClick() {
     if (!canPlay()) return;
     var t = ctx.currentTime;
-    tone(t, 1480, 0.028, "square", 0.05, sfxGain, false);
-    tone(t, 740, 0.02, "square", 0.028, sfxGain, false);
+    tone(t, 1480, 0.028, "square", 0.05, uiGain || sfxGain, false);
+    tone(t, 740, 0.02, "square", 0.028, uiGain || sfxGain, false);
   }
 
   function duck() {
     if (!musicGain || !ctx || musicScene === "hold" || !enabled) return;
-    var level = musicScene === "drive" ? MUSIC_BUS * 1.08 : MUSIC_BUS;
+    var level = musicScene === "drive" ? musicBus() * 1.08 : musicBus();
     musicGain.gain.setTargetAtTime(level * 0.42, ctx.currentTime, 0.02);
     duckToken += 1;
     var token = duckToken;
     setTimeout(function () {
       if (token !== duckToken) return;
       if (!musicGain || !ctx || musicScene === "hold" || !enabled) return;
-      var back = musicScene === "drive" ? MUSIC_BUS * 1.08 : MUSIC_BUS;
+      var back = musicScene === "drive" ? musicBus() * 1.08 : musicBus();
       musicGain.gain.setTargetAtTime(back, ctx.currentTime, 0.1);
     }, 620);
   }
@@ -920,7 +1004,7 @@
   function horn() {
     if (!canPlay()) return;
     var t = ctx.currentTime;
-    glide(t, 360, 230, 0.08, "square", 0.18, sfxGain, false);
+    glide(t, 360, 230, 0.08, "square", 0.18, hornGain || sfxGain, false);
   }
 
   function eventSting(id) {
@@ -1039,7 +1123,7 @@
     }
     phraseReset = false;
     if (musicGain) {
-      var level = !enabled || next === "hold" ? 0.0001 : next === "drive" ? MUSIC_BUS * 1.08 : MUSIC_BUS;
+      var level = !enabled || next === "hold" ? 0.0001 : next === "drive" ? musicBus() * 1.08 : musicBus();
       musicGain.gain.setTargetAtTime(Math.max(0.0001, level), ctx.currentTime, next === "hold" ? 0.03 : 0.07);
     }
     filterTarget = 0;
@@ -1184,10 +1268,7 @@
     enabled = true;
     saveEnabled();
     updateButtons();
-    if (master && ctx) {
-      master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setValueAtTime(MASTER, ctx.currentTime);
-    }
+    applyBuses();
     var queued = pendingSting;
     flushPending();
     if (!queued) playClick();
@@ -1211,6 +1292,16 @@
     if (!target || !target.closest) return;
     if (target.closest("[data-sound-toggle]")) {
       onToggle();
+      return;
+    }
+    if (target.closest("[data-settings-open]")) {
+      openSettings();
+      playClick();
+      return;
+    }
+    if (target.closest("#settingsClose")) {
+      closeSettings();
+      playClick();
       return;
     }
     if (target.closest("#hornBtn")) return;
@@ -1241,7 +1332,20 @@
       "#menu .menu-sound-row h2{margin:0;}",
       "#menu #soundMenu{align-self:center;width:auto;min-height:34px;height:34px;margin:0;padding:0 14px;border-radius:999px;box-shadow:none;font-size:14px;line-height:1;white-space:nowrap;background:transparent;color:#171b1f;border:2px solid #171b1f;}",
       "#menu #soundMenu[aria-pressed='false']{color:#6d6458;border-color:#6d6458;}",
-      "#menu #soundMenu:active{opacity:.72;}"
+      "#menu #soundMenu:active{opacity:.72;}",
+      ".menu-sound-tools{display:flex;gap:6px;align-items:center;flex:none;}",
+      "#menu #settingsMenu{width:auto;min-height:34px;height:34px;margin:0;padding:0 12px;border-radius:999px;border:2px solid #171b1f;background:transparent;color:#171b1f;box-shadow:none;font-size:14px;font-weight:700;line-height:1;}",
+      "#settingsPause{width:100%;height:48px;margin-top:8px;border-radius:12px;border:2px solid #171b1f;background:#fffdf8;color:#171b1f;font-size:17px;font-weight:700;}",
+      "#settingsLayer{position:absolute;inset:0;z-index:12;display:flex;align-items:flex-end;justify-content:center;padding:12px;background:rgba(8,10,12,.55);}",
+      "#settingsBoard{width:min(100%,360px);max-height:100%;overflow:auto;background:#f3efe4;color:#171b1f;border:3px solid #171b1f;border-radius:18px;box-shadow:6px 6px 0 #070809;padding:16px 16px 14px;}",
+      "#settingsBoard h2{margin:0;font-size:28px;font-weight:700;letter-spacing:.04em;}",
+      ".settings-kicker{margin:0 0 4px;font-family:ui-sans-serif,sans-serif;font-size:11px;font-weight:700;letter-spacing:.16em;color:#6d6458;}",
+      ".settings-note{margin:8px 0 0;font-size:14px;line-height:1.4;color:#3a342c;}",
+      ".settings-row{display:flex;flex-direction:column;gap:4px;margin-top:14px;font-size:16px;font-weight:700;}",
+      ".settings-row span{display:flex;justify-content:space-between;align-items:baseline;}",
+      ".settings-row b{font-variant-numeric:tabular-nums;}",
+      ".settings-row input{width:100%;margin:0;accent-color:#e6a817;height:32px;}",
+      "#settingsClose{width:100%;height:48px;margin-top:16px;border:0;border-radius:12px;background:#171b1f;color:#f3efe4;font-size:18px;font-weight:700;}"
     ].join("");
     document.head.appendChild(style);
   }
@@ -1263,13 +1367,109 @@
         var head = document.createElement("div");
         head.className = "menu-sound-row";
         h2.parentNode.insertBefore(head, h2);
+        var tools = document.createElement("div");
+        tools.className = "menu-sound-tools";
+        tools.appendChild(makeSettingsButton("settingsMenu"));
+        tools.appendChild(btn);
         head.appendChild(h2);
-        head.appendChild(btn);
+        head.appendChild(tools);
       } else {
         menu.appendChild(btn);
       }
     }
     updateButtons();
+    mountSettings();
+  }
+
+  function makeSettingsButton(id) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = id;
+    btn.textContent = "設定";
+    btn.setAttribute("data-no-brake", "");
+    btn.setAttribute("data-settings-open", "");
+    return btn;
+  }
+
+  function previewCategory(name) {
+    unlock();
+    applyBuses();
+    if (!canPlay()) return;
+    var now = Date.now();
+    if (now - lastPreviewAt < 140) return;
+    lastPreviewAt = now;
+    var t = ctx.currentTime;
+    if (name === "master") {
+      tone(t, 523, 0.1, "square", 0.12, master, false);
+      tone(t + 0.09, 659, 0.14, "triangle", 0.1, master, false);
+    } else if (name === "music") {
+      var notes = [77, 81, 79, 77];
+      var i;
+      for (i = 0; i < notes.length; i++) tone(t + i * 0.11, midi(notes[i]), 0.1, "square", 0.14, musicGain, false);
+    } else if (name === "sfx") yellowTick(true);
+    else if (name === "horn") horn();
+    else playClick();
+  }
+
+  function setVol(name, value) {
+    vols[name] = clampVol(value);
+    saveVol(name);
+    var read = document.querySelector('[data-vol-read="' + name + '"]');
+    if (read) read.textContent = String(vols[name]);
+    applyBuses();
+    previewCategory(name);
+  }
+
+  function openSettings() {
+    var layer = document.getElementById("settingsLayer");
+    if (!layer) return;
+    layer.hidden = false;
+    var closeBtn = document.getElementById("settingsClose");
+    if (closeBtn) {
+      try { closeBtn.focus({ preventScroll: true }); } catch (err) { closeBtn.focus(); }
+    }
+  }
+
+  function closeSettings() {
+    var layer = document.getElementById("settingsLayer");
+    if (layer) layer.hidden = true;
+  }
+
+  function mountSettings() {
+    if (document.getElementById("settingsLayer")) return;
+    var layer = document.createElement("div");
+    layer.id = "settingsLayer";
+    layer.hidden = true;
+    layer.setAttribute("data-no-brake", "");
+    var rows = "";
+    var labels = { master: "總音量", music: "音樂", sfx: "遊戲音效", horn: "響咹", ui: "介面" };
+    var i;
+    for (i = 0; i < VOL_NAMES.length; i++) {
+      var name = VOL_NAMES[i];
+      rows += '<label class="settings-row"><span>' + labels[name] + '<b data-vol-read="' + name + '">' + vols[name] + '</b></span><input type="range" min="0" max="100" step="1" value="' + vols[name] + '" data-vol="' + name + '" aria-label="' + labels[name] + '"></label>';
+    }
+    layer.innerHTML = '<section id="settingsBoard" role="dialog" aria-modal="true" aria-labelledby="settingsTitle"><p class="settings-kicker">REVERSE TRAFFIC</p><h2 id="settingsTitle">設定</h2><p class="settings-note">拉動即時試聽。聲音關時，下面的音量都不會出聲。</p>' + rows + '<button id="settingsClose" type="button" data-no-brake>完成</button></section>';
+    (document.getElementById("app") || document.body).appendChild(layer);
+    var inputs = layer.querySelectorAll("input[data-vol]");
+    for (i = 0; i < inputs.length; i++) {
+      inputs[i].addEventListener("input", function (event) {
+        setVol(event.target.getAttribute("data-vol"), event.target.value);
+      });
+    }
+    document.getElementById("settingsClose").addEventListener("click", function () {
+      closeSettings();
+    });
+    var menuBtn = document.getElementById("menuBtn");
+    if (menuBtn && !document.getElementById("settingsPause")) {
+      menuBtn.parentNode.insertBefore(makeSettingsButton("settingsPause"), menuBtn);
+    }
+  }
+
+  function syncSettingsPause() {
+    var btn = document.getElementById("settingsPause");
+    var card = document.getElementById("card");
+    if (!btn || !card) return;
+    btn.hidden = card.dataset.kind !== "pause";
   }
 
   function sampleRms() {
@@ -1324,6 +1524,7 @@
     if (gen !== loopGen) return;
     loopStamp = Date.now();
     try { sync(); } catch (err) { noteFault(err); }
+    try { syncSettingsPause(); } catch (err) {}
     paintAudio();
     requestAnimationFrame(function () { loop(gen); });
   }
@@ -1350,6 +1551,7 @@
 
   function init() {
     enabled = loadEnabled();
+    loadVols();
     injectStyle();
     mountButtons();
     installDebug();
