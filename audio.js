@@ -48,6 +48,12 @@
   var loopStamp = 0;
   var wasRunning = false;
   var sourcesStale = false;
+  var away = false;
+  var inResume = false;
+  var lateToken = 0;
+  var lastRecreate = 0;
+  var audioNote = "boot";
+  var lastLiveScene = "menu";
 
   var enabled = true;
   var unlocked = false;
@@ -130,9 +136,15 @@
   }
 
   function sceneFor(s) {
-    if (!s) return "hold";
-    if (s.mode === "menu") return "menu";
-    if (live(s.mode)) return s.intense ? "drive" : "cruise";
+    var next = "hold";
+    if (s && s.mode === "menu") next = "menu";
+    else if (s && live(s.mode)) next = s.intense ? "drive" : "cruise";
+    if (next !== "hold") {
+      lastLiveScene = next;
+      if (!document.hidden) away = false;
+      return next;
+    }
+    if (away && !document.hidden && enabled) return lastLiveScene || "menu";
     return "hold";
   }
 
@@ -270,64 +282,187 @@
     try { osc.stop(c.currentTime + 0.04); } catch (err) {}
   }
 
-  function unlock() {
-    var c = ensureCtx();
-    if (!c) return;
-    warm(c);
-    unlocked = true;
-    askResume();
+  function ctxState() {
+    try { return ctx ? ctx.state : "none"; } catch (err) { return "dead"; }
   }
 
-  function contextStalled(c) {
-    return !!c && (c.state === "suspended" || c.state === "interrupted" || c.state === "closed");
+  function noteAudio(msg) {
+    audioNote = msg;
+    paintAudio();
   }
 
-  function onContextState() {
-    if (!ctx) return;
-    if (ctx.state === "running") {
-      wasRunning = true;
-      if (unlocked) revivePlayback();
-      return;
+  function paintAudio() {
+    var app = document.getElementById("app");
+    var st = ctxState();
+    if (app) {
+      app.setAttribute("data-audio-state", st);
+      app.setAttribute("data-audio-note", audioNote);
     }
-    if (wasRunning && contextStalled(ctx)) {
-      sourcesStale = true;
-      wasRunning = false;
-    }
+    var el = document.getElementById("audioDebug");
+    if (el) el.textContent = st + " · " + audioNote;
   }
 
-  function revivePlayback() {
-    if (!ctx || ctx.state !== "running" || !unlocked) return;
+  function contextStalled(state) {
+    return state === "suspended" || state === "interrupted" || state === "closed" || state === "dead";
+  }
+
+  function replaceContext() {
+    var now = Date.now();
+    var st = ctxState();
+    if (ctx && st !== "closed" && st !== "dead" && now - lastRecreate < 800) return;
+    lastRecreate = now;
+    var old = ctx;
+    ctx = null;
+    try { if (old) old.onstatechange = null; } catch (err) {}
+    try { if (old && old.state !== "closed") old.close(); } catch (err) {}
+    warmed = false;
+    wasRunning = false;
+    buzz = null;
+    engineOsc = null;
+    engineRoad = null;
+    engineOscGain = null;
+    engineRoadGain = null;
+    beds = [];
+    sourcesStale = false;
+    nextNoteTime = 0;
+    musicScene = "";
+    filterTarget = 0;
+    ensureCtx();
+    noteAudio("recreate:" + ctxState());
+  }
+
+  function kickMusic(forceRestart) {
+    if (!ctx || !unlocked || !enabled) return;
+    if (ctxState() === "closed" || ctxState() === "dead") return;
     ensureLoop();
-    if (!enabled) return;
-    if (sourcesStale) {
+    if (forceRestart || sourcesStale) {
       sourcesStale = false;
-      restartEngineSources();
-      restartBuzz();
-      nextNoteTime = ctx.currentTime + 0.04;
+      try { restartEngineSources(); } catch (err) {}
+      try { restartBuzz(); } catch (err) {}
+      try { nextNoteTime = ctx.currentTime + 0.05; } catch (err) { nextNoteTime = 0; }
       filterTarget = 0;
+    } else if (ctx.currentTime && nextNoteTime < ctx.currentTime - 0.05) {
+      nextNoteTime = ctx.currentTime + 0.05;
     }
     updateMusicScene(readState());
     pump();
+    paintAudio();
   }
 
-  function askResume() {
-    if (!unlocked) return;
-    var c = ensureCtx();
-    if (!c) return;
-    if (c.state === "running") {
-      revivePlayback();
+  function callResume(c) {
+    if (!c) return null;
+    var st = "dead";
+    try { st = c.state; } catch (err) { return null; }
+    if (st === "running" || st === "closed") return null;
+    try {
+      var pending = c.resume();
+      if (pending && pending.catch) pending.catch(function () {});
+      return pending;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function unlock() {
+    unlocked = true;
+    var st = ctxState();
+    if (!ctx || st === "closed" || st === "dead" || st === "interrupted") replaceContext();
+    callResume(ctx);
+    if (ctx && (ctx.state === "interrupted" || ctx.state === "closed")) {
+      replaceContext();
+      callResume(ctx);
+    }
+    if (ctx) warm(ctx);
+    kickMusic(st !== "running");
+    noteAudio("gesture:" + ctxState());
+  }
+
+  function onContextState() {
+    paintAudio();
+    if (!ctx) return;
+    var st = ctxState();
+    if (st === "running") {
+      wasRunning = true;
+      if (unlocked && !document.hidden) kickMusic(sourcesStale);
       return;
     }
-    if (!contextStalled(c) || c.state === "closed") return;
-    if (wasRunning) sourcesStale = true;
-    var pending = null;
-    try { pending = c.resume(); } catch (err) { return; }
-    if (pending && pending.then) pending.then(function () { revivePlayback(); }, function () {});
-    else revivePlayback();
+    if (!contextStalled(st)) return;
+    sourcesStale = true;
+    wasRunning = false;
+    if (!inResume && unlocked && !document.hidden) onVisibleResume();
+  }
+
+  function onVisibleResume() {
+    if (inResume || !unlocked || document.hidden) return;
+    inResume = true;
+    try {
+      var st = ctxState();
+      noteAudio("return:" + st);
+      if (!ctx || st === "closed" || st === "dead") {
+        replaceContext();
+        callResume(ctx);
+        kickMusic(true);
+        return;
+      }
+      if (st === "running") {
+        if (sourcesStale) kickMusic(true);
+        else ensureLoop();
+        return;
+      }
+      sourcesStale = true;
+      var pending = callResume(ctx);
+      if (pending && pending.then) {
+        pending.then(function () {
+          noteAudio("resumed:" + ctxState());
+          if (ctx && ctx.state === "running") kickMusic(true);
+          else if (!document.hidden && unlocked && ctx && ctx.state !== "running") {
+            replaceContext();
+            callResume(ctx);
+            kickMusic(true);
+          }
+        }, function () {
+          noteAudio("resume-reject");
+          if (document.hidden || !unlocked) return;
+          replaceContext();
+          callResume(ctx);
+          kickMusic(true);
+        });
+      } else {
+        kickMusic(true);
+      }
+    } finally {
+      inResume = false;
+    }
+  }
+
+  function watchLateSuspend() {
+    lateToken += 1;
+    var token = lateToken;
+    var delays = [0, 50, 200, 700];
+    var i;
+    for (i = 0; i < delays.length; i++) {
+      setTimeout(function () {
+        if (token !== lateToken || document.hidden || !unlocked || !ctx) return;
+        var st = ctxState();
+        if (contextStalled(st)) {
+          sourcesStale = true;
+          onVisibleResume();
+        }
+      }, delays[i]);
+    }
   }
 
   function onPageReturn() {
-    askResume();
+    if (document.hidden) return;
+    onVisibleResume();
+    watchLateSuspend();
+  }
+
+  function markAway() {
+    if (!unlocked) return;
+    away = true;
+    sourcesStale = true;
+    noteAudio("away");
   }
 
   function trackBed(node, gain) {
@@ -975,8 +1110,7 @@
     var queued = pendingSting;
     flushPending();
     if (!queued) playClick();
-    updateMusicScene(readState());
-    pump();
+    kickMusic(true);
   }
 
   function onPointer() {
@@ -1071,10 +1205,8 @@
   }
 
   function playNamed(name) {
-    if (!ensureCtx()) return;
-    unlocked = true;
-    askResume();
-    if (!enabled) return;
+    unlock();
+    if (!enabled || !ctx) return;
     if (name === "click") playClick();
     else if (name === "squeal") squeal();
     else if (name === "yellow") yellowTick(true);
@@ -1097,7 +1229,9 @@
       intense: watch ? !!watch.intense : intenseNow(),
       engine: engineOn,
       buzz: !!buzz,
-      context: ctx ? ctx.state : "none",
+      context: ctxState(),
+      note: audioNote,
+      away: away,
       pending: pendingSting,
       faults: faults,
       lastFault: lastFault,
@@ -1109,6 +1243,7 @@
     if (gen !== loopGen) return;
     loopStamp = Date.now();
     try { sync(); } catch (err) { noteFault(err); }
+    paintAudio();
     requestAnimationFrame(function () { loop(gen); });
   }
 
@@ -1119,21 +1254,41 @@
     requestAnimationFrame(function () { loop(gen); });
   }
 
+  function installDebug() {
+    var q = "";
+    try { q = String(location.search || ""); } catch (err) { q = ""; }
+    if (q.indexOf("audioDebug=1") < 0) return;
+    if (document.getElementById("audioDebug")) return;
+    var el = document.createElement("p");
+    el.id = "audioDebug";
+    el.setAttribute("data-no-brake", "");
+    el.style.cssText = "position:absolute;left:8px;bottom:8px;z-index:30;margin:0;font:12px/1.3 ui-monospace,monospace;color:#f6d98a;background:rgba(0,0,0,.6);padding:4px 6px;border-radius:6px;pointer-events:none;";
+    (document.getElementById("app") || document.body).appendChild(el);
+    paintAudio();
+  }
+
   function init() {
     enabled = loadEnabled();
     injectStyle();
     mountButtons();
-    document.addEventListener("pointerdown", onPointer, true);
-    document.addEventListener("touchstart", onPointer, { capture: true, passive: true });
-    document.addEventListener("keydown", onKey, true);
+    installDebug();
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("pointerup", onPointer, true);
+    window.addEventListener("touchstart", onPointer, { capture: true, passive: true });
+    window.addEventListener("touchend", onPointer, { capture: true, passive: true });
+    window.addEventListener("keydown", onKey, true);
     document.addEventListener("click", onClick, true);
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden) onPageReturn();
+      if (document.hidden) markAway();
+      else onPageReturn();
     });
+    window.addEventListener("pagehide", markAway);
+    document.addEventListener("freeze", markAway);
     window.addEventListener("pageshow", onPageReturn);
     window.addEventListener("focus", onPageReturn);
     document.addEventListener("resume", onPageReturn);
     ensureLoop();
+    paintAudio();
   }
 
   window.RTAudio = {
