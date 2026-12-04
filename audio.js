@@ -49,9 +49,14 @@
   var wasRunning = false;
   var sourcesStale = false;
   var away = false;
+  var awayAt = 0;
+  var needsRebuild = false;
+  var rebuiltForAway = false;
   var inResume = false;
   var lateToken = 0;
+  var outputToken = 0;
   var lastRecreate = 0;
+  var LONG_AWAY_MS = 15000;
   var audioNote = "boot";
   var lastLiveScene = "menu";
 
@@ -306,10 +311,14 @@
     return state === "suspended" || state === "interrupted" || state === "closed" || state === "dead";
   }
 
-  function replaceContext() {
+  function awayLong() {
+    return !!(awayAt && Date.now() - awayAt >= LONG_AWAY_MS);
+  }
+
+  function replaceContext(force) {
     var now = Date.now();
     var st = ctxState();
-    if (ctx && st !== "closed" && st !== "dead" && now - lastRecreate < 800) return;
+    if (!force && ctx && st !== "closed" && st !== "dead" && now - lastRecreate < 800) return;
     lastRecreate = now;
     var old = ctx;
     ctx = null;
@@ -363,18 +372,64 @@
     }
   }
 
+  function armOutputWatch() {
+    if (!ctx) return;
+    var watched = ctx;
+    var t0 = 0;
+    try { t0 = watched.currentTime; } catch (err) {
+      needsRebuild = true;
+      noteAudio("dead-throw");
+      return;
+    }
+    outputToken += 1;
+    var token = outputToken;
+    setTimeout(function () {
+      if (token !== outputToken || ctx !== watched) return;
+      var st = "dead";
+      var t1 = t0;
+      try { st = watched.state; t1 = watched.currentTime; } catch (err) {
+        needsRebuild = true;
+        noteAudio("dead-throw");
+        return;
+      }
+      if (document.hidden) return;
+      if (st === "running" && t1 >= t0 + 0.08) {
+        needsRebuild = false;
+        awayAt = 0;
+        rebuiltForAway = false;
+        noteAudio("live");
+        return;
+      }
+      needsRebuild = true;
+      noteAudio("dead:" + st);
+      if (!rebuiltForAway && awayLong() && !inResume) {
+        rebuiltForAway = true;
+        replaceContext(true);
+        callResume(ctx);
+        kickMusic(true);
+        armOutputWatch();
+      }
+    }, 500);
+  }
+
   function unlock() {
     unlocked = true;
     var st = ctxState();
-    if (!ctx || st === "closed" || st === "dead" || st === "interrupted") replaceContext();
+    var forceNew = needsRebuild || awayLong() || !ctx || st === "closed" || st === "dead" || st === "interrupted";
+    if (forceNew) {
+      rebuiltForAway = true;
+      replaceContext(true);
+    }
     callResume(ctx);
-    if (ctx && (ctx.state === "interrupted" || ctx.state === "closed")) {
-      replaceContext();
+    st = ctxState();
+    if (st === "interrupted" || st === "closed" || st === "dead") {
+      replaceContext(true);
       callResume(ctx);
     }
     if (ctx) warm(ctx);
-    kickMusic(st !== "running");
-    noteAudio("gesture:" + ctxState());
+    kickMusic(true);
+    armOutputWatch();
+    noteAudio(forceNew ? "gesture:" + ctxState() + ":new" : "gesture:" + ctxState());
   }
 
   function onContextState() {
@@ -383,7 +438,7 @@
     var st = ctxState();
     if (st === "running") {
       wasRunning = true;
-      if (unlocked && !document.hidden) kickMusic(sourcesStale);
+      if (unlocked && !document.hidden && !needsRebuild) kickMusic(sourcesStale);
       return;
     }
     if (!contextStalled(st)) return;
@@ -392,21 +447,37 @@
     if (!inResume && unlocked && !document.hidden) onVisibleResume();
   }
 
+  function rebuildNow(why) {
+    needsRebuild = true;
+    rebuiltForAway = true;
+    replaceContext(true);
+    callResume(ctx);
+    kickMusic(true);
+    armOutputWatch();
+    noteAudio(why + ":" + ctxState());
+  }
+
   function onVisibleResume() {
     if (inResume || !unlocked || document.hidden) return;
     inResume = true;
     try {
       var st = ctxState();
-      noteAudio("return:" + st);
-      if (!ctx || st === "closed" || st === "dead") {
-        replaceContext();
-        callResume(ctx);
-        kickMusic(true);
+      var long = awayLong();
+      if (long) needsRebuild = true;
+      noteAudio("return:" + st + (long ? ":long" : ""));
+      if (needsRebuild || !ctx || st === "closed" || st === "dead" || st === "interrupted") {
+        if (rebuiltForAway && ctx && st !== "closed" && st !== "dead") {
+          callResume(ctx);
+          kickMusic(true);
+          return;
+        }
+        rebuildNow(long ? "long" : "rebuild");
         return;
       }
       if (st === "running") {
         if (sourcesStale) kickMusic(true);
         else ensureLoop();
+        armOutputWatch();
         return;
       }
       sourcesStale = true;
@@ -414,21 +485,18 @@
       if (pending && pending.then) {
         pending.then(function () {
           noteAudio("resumed:" + ctxState());
-          if (ctx && ctx.state === "running") kickMusic(true);
-          else if (!document.hidden && unlocked && ctx && ctx.state !== "running") {
-            replaceContext();
-            callResume(ctx);
+          if (ctx && ctx.state === "running") {
             kickMusic(true);
-          }
+            armOutputWatch();
+          } else if (!document.hidden && unlocked) rebuildNow("resume-idle");
         }, function () {
           noteAudio("resume-reject");
           if (document.hidden || !unlocked) return;
-          replaceContext();
-          callResume(ctx);
-          kickMusic(true);
+          rebuildNow("resume-reject");
         });
       } else {
         kickMusic(true);
+        armOutputWatch();
       }
     } finally {
       inResume = false;
@@ -462,7 +530,20 @@
     if (!unlocked) return;
     away = true;
     sourcesStale = true;
+    rebuiltForAway = false;
+    if (!awayAt) awayAt = Date.now();
     noteAudio("away");
+  }
+
+  function onPageShow(ev) {
+    if (ev && ev.persisted && unlocked) {
+      needsRebuild = true;
+      away = true;
+      sourcesStale = true;
+      if (!awayAt || Date.now() - awayAt < LONG_AWAY_MS) awayAt = Date.now() - LONG_AWAY_MS;
+      noteAudio("bfcache");
+    }
+    onPageReturn();
   }
 
   function trackBed(node, gain) {
@@ -1284,7 +1365,7 @@
     });
     window.addEventListener("pagehide", markAway);
     document.addEventListener("freeze", markAway);
-    window.addEventListener("pageshow", onPageReturn);
+    window.addEventListener("pageshow", onPageShow);
     window.addEventListener("focus", onPageReturn);
     document.addEventListener("resume", onPageReturn);
     ensureLoop();
